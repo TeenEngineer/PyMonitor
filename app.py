@@ -1,12 +1,14 @@
 import flet as ft
 import flet_charts as fch
+from pathlib import Path
 from GPU.monitor import *
 import asyncio
 from GPU.detector import get_gpu_info
-from network_tracker import get_network_usage
 
 latest_total = 0.0
 latest_cores = []
+
+ICON_PATH = Path(__file__).parent / "icon.ico"
 
 def main(page: ft.Page):
     #========================== MAIN FUNCTIONS ==========================
@@ -47,6 +49,9 @@ def main(page: ft.Page):
             latest_total = get_cpu_usage(False)
             latest_cores = get_cpu_usage(True)
 
+
+            # CPU
+            cpu_freq.value = get_cpu_freq()
             if show_per_core:
                 full_usage = ""
                 last_index = len(latest_cores) -1
@@ -66,6 +71,13 @@ def main(page: ft.Page):
                 cpu, ram, gpu = await asyncio.to_thread(
                     read_metrics
                 )
+
+                # GPU INFO
+                gpu_usage.value = (f"GPU: {gpu['name']}\n"
+                                   f"GPU Usage: {gpu['usage']}%\n"
+                                   f"Temperature: {gpu['temperature']} °C\n"
+                                   f"VRAM Used: {gpu['memory_used']:.0f} MB / "
+                                   f"{gpu['memory_total']:.0f} MB")
 
                 # CPU history
                 cpu_values.append(cpu)
@@ -148,11 +160,13 @@ def main(page: ft.Page):
 
     #========================== PAGE SETTINGS ==========================
     page.title = "PyMonitor"
+    page.window.icon = str(ICON_PATH.resolve())
     content = ft.Container(expand=True)
     page.window.width = 600
     page.window.height = 1000
     page.window.resizable = False
     page.window.maximizable = False
+    page.scroll = ft.ScrollMode.AUTO
 
     page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
 
@@ -160,8 +174,10 @@ def main(page: ft.Page):
     cpu_usage = ft.TextButton(content=ft.Text(str(latest_total)+" %", font_family="Sans-Serif", weight=ft.FontWeight.BOLD, size=40),
                               on_click=show_cpu_activity,
                               style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=10)))
+    cpu_freq = ft.Text("", font_family="Sans-Serif", weight=ft.FontWeight.BOLD, size=40, color=ft.Colors.PRIMARY)
     ram_usage = ft.Text("", font_family="Sans-Serif", weight=ft.FontWeight.BOLD, size=40, color=ft.Colors.PRIMARY)
-    network_activity = ft.Text("", font_family="Sans-Serif", weight=ft.FontWeight.BOLD, size=40, color=ft.Colors.PRIMARY)
+    network_activity = ft.Text("", font_family="Sans-Serif", weight=ft.FontWeight.BOLD, size=25, color=ft.Colors.PRIMARY)
+    gpu_usage = ft.Text("", font_family="Sans-Serif", weight=ft.FontWeight.BOLD, size=32, color=ft.Colors.PRIMARY)
     uptime = ft.Text("", font_family="Sans-Serif", weight=ft.FontWeight.BOLD, size=40, color=ft.Colors.PRIMARY)
 
     page.appbar = ft.AppBar(
@@ -190,6 +206,24 @@ def main(page: ft.Page):
                 border_radius=15,
                 padding=10,
             ),
+            ft.Row([ft.Container(
+                content=ft.Column(
+                    [cpu_freq, ft.Text("CPU Frequency", weight=ft.FontWeight.W_700, color=ft.Colors.BLACK, size=15)],
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                bgcolor=ft.Colors.GREY_300,
+                border_radius=15,
+                padding=10,
+            ),
+                ft.Container(
+                    content=ft.Column(
+                        [uptime,
+                         ft.Text("Uptime", weight=ft.FontWeight.W_700, color=ft.Colors.BLACK, size=15)],
+                        horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                    bgcolor=ft.Colors.GREY_300,
+                    border_radius=15,
+                    padding=10,
+                )
+            ],alignment=ft.CrossAxisAlignment.CENTER),
             ft.Container(
                 content=ft.Column(
                     [disk_activity, ft.Text("Disk Activity", weight=ft.FontWeight.W_700, color=ft.Colors.BLACK, size=15)],
@@ -218,8 +252,8 @@ def main(page: ft.Page):
             ),
             ft.Container(
                 content=ft.Column(
-                    [uptime,
-                     ft.Text("Uptime", weight=ft.FontWeight.W_700, color=ft.Colors.BLACK, size=15)],
+                    [gpu_usage,
+                     ft.Text("GPU Usage", weight=ft.FontWeight.W_700, color=ft.Colors.BLACK, size=15)],
                     horizontal_alignment=ft.CrossAxisAlignment.CENTER),
                 bgcolor=ft.Colors.GREY_300,
                 border_radius=15,
@@ -235,14 +269,15 @@ def main(page: ft.Page):
     ram_values = [0] * HISTORY
     gpu_values = [0] * HISTORY
 
-    gpu_name = ft.Text("Detecting GPU...")
-    gpu_usage_text = ft.Text("GPU Usage: N/A")
-    gpu_temperature = ft.Text("Temperature: N/A")
-    gpu_memory = ft.Text("VRAM: N/A")
+    gpu_name = ft.Text("Detecting GPU...", weight=ft.FontWeight.W_700, color=ft.Colors.PRIMARY, size=15)
+    gpu_usage_text = ft.Text("GPU Usage: N/A", weight=ft.FontWeight.W_700, color=ft.Colors.PRIMARY, size=15)
+    gpu_temperature = ft.Text("Temperature: N/A", weight=ft.FontWeight.W_700, color=ft.Colors.PRIMARY, size=15)
+    gpu_memory = ft.Text("VRAM: N/A", weight=ft.FontWeight.W_700, color=ft.Colors.PRIMARY, size=15)
 
     def create_chart(values):
 
         series = fch.LineChartData(
+            color=ft.Colors.LIGHT_BLUE_400,
             points=[
                 fch.LineChartDataPoint(i, value)
                 for i, value in enumerate(values)
