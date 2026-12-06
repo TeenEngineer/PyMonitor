@@ -2,8 +2,8 @@
 A pc performance monitor for windows
 
 <img width="585" height="991" alt="image" src="https://github.com/user-attachments/assets/a5700d21-75a0-4402-9b91-aedcf1b1c081" />
-<img width="579" height="978" alt="image" src="https://github.com/user-attachments/assets/8ffbe7e2-38c2-4874-8838-76563b96978b" />
-<img width="580" height="981" alt="image" src="https://github.com/user-attachments/assets/f327c9d9-47f0-489b-837e-6ac0eac68ba4" />
+<img width="582" height="987" alt="image" src="https://github.com/user-attachments/assets/9ca6bc30-a765-4ca8-94df-461b1583515e" />
+<img width="581" height="987" alt="image" src="https://github.com/user-attachments/assets/a21f3b77-f59a-4ef6-b688-e945675bd55d" />
 
 **The app shows:**
 1. CPU Usage percentage
