@@ -1,4 +1,4 @@
-import psutil, datetime, time, win32pdh
+import psutil, datetime, time, win32pdh, cpuid_native, math
 
 _previous = psutil.net_io_counters()
 _previous_time = time.monotonic()
@@ -28,14 +28,17 @@ def get_uptime():
 
     return f"{days}:{hours}:{minutes}:{seconds}"
 
+query = win32pdh.OpenQuery()
+
+counter = win32pdh.AddEnglishCounter(
+    query,
+    r"\Processor Information(_Total)\% Processor Performance"
+)
+
+win32pdh.CollectQueryData(query)
+
+
 def get_cpu_freq():
-    query = win32pdh.OpenQuery()
-
-    path = r"\Processor Information(_Total)\% Processor Performance"
-    counter = win32pdh.AddEnglishCounter(query, path)
-
-    win32pdh.CollectQueryData(query)
-    time.sleep(1)
     win32pdh.CollectQueryData(query)
 
     _, value = win32pdh.GetFormattedCounterValue(
@@ -43,11 +46,10 @@ def get_cpu_freq():
         win32pdh.PDH_FMT_DOUBLE
     )
 
-    base_frequency = 2000  # MHz (i7-10700T)
+    base_frequency = 2000  # MHz
     frequency = base_frequency * value / 100
-    return str(round(frequency/1000, 2))+" GHz"
 
-    win32pdh.CloseQuery(query)
+    return round(frequency / 1000, 2)
 
 def get_network_usage():
 

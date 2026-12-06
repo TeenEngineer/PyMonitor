@@ -51,7 +51,8 @@ def main(page: ft.Page):
 
 
             # CPU
-            cpu_freq.value = get_cpu_freq()
+            cpu_freq.value = str(get_cpu_freq()) + " GHz"
+
             if show_per_core:
                 full_usage = ""
                 last_index = len(latest_cores) -1
@@ -65,10 +66,10 @@ def main(page: ft.Page):
             else:
                 cpu_usage.content.value = str(latest_total) + "%"
 
-            #========================= GPU MONITORING ===========================
+            #========================= CPU/GPU MONITORING ===========================
             try:
                 # Read hardware in background thread
-                cpu, ram, gpu = await asyncio.to_thread(
+                cpu, cpu_f, ram, gpu = await asyncio.to_thread(
                     read_metrics
                 )
 
@@ -82,6 +83,10 @@ def main(page: ft.Page):
                 # CPU history
                 cpu_values.append(cpu)
                 del cpu_values[:-HISTORY]
+
+                cpu_f_values.append(cpu_f)
+                print(cpu_f)
+                del cpu_f_values[:-HISTORY]
 
                 # RAM history
                 ram_values.append(ram)
@@ -121,6 +126,11 @@ def main(page: ft.Page):
                 cpu_series.points = [
                     fch.LineChartDataPoint(i, value)
                     for i, value in enumerate(cpu_values)
+                ]
+                # Update CPU Frequency chart
+                cpu_f_series.points = [
+                    fch.LineChartDataPoint(i, value)
+                    for i, value in enumerate(cpu_f_values)
                 ]
 
                 # Update RAM chart
@@ -266,6 +276,7 @@ def main(page: ft.Page):
     HISTORY = 30
 
     cpu_values = [0] * HISTORY
+    cpu_f_values = [0] * HISTORY
     ram_values = [0] * HISTORY
     gpu_values = [0] * HISTORY
 
@@ -274,7 +285,7 @@ def main(page: ft.Page):
     gpu_temperature = ft.Text("Temperature: N/A", weight=ft.FontWeight.W_700, color=ft.Colors.PRIMARY, size=15)
     gpu_memory = ft.Text("VRAM: N/A", weight=ft.FontWeight.W_700, color=ft.Colors.PRIMARY, size=15)
 
-    def create_chart(values):
+    def create_chart(values, max_y=100):
 
         series = fch.LineChartData(
             color=ft.Colors.LIGHT_BLUE_400,
@@ -290,13 +301,14 @@ def main(page: ft.Page):
             min_x=0,
             max_x=HISTORY - 1,
             min_y=0,
-            max_y=100,
+            max_y=max_y,
             expand=True,
         )
 
         return chart, series
 
     cpu_chart, cpu_series = create_chart(cpu_values)
+    cpu_f_chart, cpu_f_series = create_chart(cpu_f_values, 6.3)
     ram_chart, ram_series = create_chart(ram_values)
     gpu_chart, gpu_series = create_chart(gpu_values)
 
@@ -320,6 +332,17 @@ def main(page: ft.Page):
 
                 ft.Container(
                     content=cpu_chart,
+                    height=180,
+                ),
+                # CPU FREQUENCY CHART
+                ft.Text(
+                    "CPU Frequency",
+                    size=18,
+                    weight="bold",
+                ),
+
+                ft.Container(
+                    content=cpu_f_chart,
                     height=180,
                 ),
 
@@ -364,11 +387,13 @@ def main(page: ft.Page):
 
         cpu = psutil.cpu_percent(interval=None)
 
+        cpu_f = get_cpu_freq()
+
         ram = psutil.virtual_memory().percent
 
         gpu = get_gpu_info()
 
-        return cpu, ram, gpu
+        return cpu, cpu_f, ram, gpu
 
     content.content = dashboard()
 
