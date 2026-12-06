@@ -1,5 +1,5 @@
 # PyMonitor
-A pc performance monitor for windows
+A PC performance and monitoring app for Windows. Written in Python, and the interface is made with Flet
 
 <img width="585" height="991" alt="image" src="https://github.com/user-attachments/assets/a5700d21-75a0-4402-9b91-aedcf1b1c081" />
 <img width="582" height="987" alt="image" src="https://github.com/user-attachments/assets/9ca6bc30-a765-4ca8-94df-461b1583515e" />
