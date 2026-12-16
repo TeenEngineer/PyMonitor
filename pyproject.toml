@@ -1,0 +1,68 @@
+[project]
+name = "pymonitor"
+version = "1.1.0"
+description = "A PC performance and monitoring app for Windows, built with Flet."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Teen Engineer" }]
+requires-python = ">=3.10"
+classifiers = [
+    "Operating System :: Microsoft :: Windows",
+    "Environment :: Win32 (MS Windows)",
+    "Topic :: System :: Monitoring",
+]
+
+# Flet packages are pinned to one version: the Python side and the bundled
+# desktop client have to match.
+dependencies = [
+    "flet==1.1.4",
+    "flet-desktop==1.1.4",
+    "flet-charts==1.1.4",
+    "psutil>=5.9",
+    "pywin32>=306; sys_platform == 'win32'",  # win32pdh performance counters
+    "nvidia-ml-py>=12.535",                    # NVIDIA GPU readings (pynvml)
+    # AMD and Intel GPUs are read through Windows performance counters, so no
+    # extra package is needed for them. (amdsmi is only used if it happens to
+    # be installed; it is AMD's Linux/ROCm library.)
+]
+
+[project.optional-dependencies]
+# Tools to package the app into PyMonitor.exe: `pip install -e .[build]`
+build = [
+    "pyinstaller>=6.10",
+    "flet-cli==1.1.4",  # provides `flet pack`
+]
+
+[project.urls]
+Repository = "https://github.com/TeenEngineer/PyMonitor"
+
+# --- App metadata used by build.py / flet pack (embedded in PyMonitor.exe) ---
+[tool.flet]
+product = "PyMonitor"
+company = "Teen Engineer"
+copyright = "Copyright (c) 2026 Teen Engineer"
+
+[tool.flet.app]
+path = "."
+module = "app"
+
+# --- Settings for build.py ---
+[tool.pymonitor.build]
+script = "app.py"
+icon = "icon.ico"
+exe-name = "PyMonitor"
+# Bundled next to app.py inside the exe (the window icon is loaded from there).
+data = ["icon.ico"]
+# Optional imports PyInstaller would otherwise pull in. The app doesn't use
+# them, and leaving them out keeps the exe much smaller.
+exclude-modules = ["numpy", "pandas", "matplotlib", "plotly", "PIL", "flet.testing"]
+
+# Lets `pip install -e .` work with this flat layout (app.py + GPU/).
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["app"]
+packages = ["GPU"]

@@ -20,3 +20,28 @@ A PC performance and monitoring app for Windows. Written in Python, and the inte
 3. GPU Usage monitoring(in a chart form)
 
 **That's it!**
+
+## Download
+Grab `PyMonitor.exe` and run it. It works offline and needs no Python.
+
+GPU readings come from NVIDIA's driver on NVIDIA cards. AMD and Intel GPUs are read through Windows performance counters, which don't report temperature, so it shows as N/A.
+
+## Run from source
+You need Windows and [Python 3.10+](https://www.python.org/downloads/).
+
+```powershell
+py -3 -m venv .venv
+.venv\Scripts\python -m pip install -e .
+.venv\Scripts\python app.py
+```
+
+## Build the exe
+Double-click `build.bat`, or run:
+
+```powershell
+.\build.bat
+```
+
+It creates `.venv` if needed, installs everything listed in `pyproject.toml`, and packages the app with `flet pack`. The finished `PyMonitor.exe` lands in the project folder, and `dist/` is left empty. Use `.\build.bat --skip-install` to build without reinstalling dependencies.
+
+All build settings (version, exe metadata, icon, excluded modules) live in `pyproject.toml`.
