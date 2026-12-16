@@ -1,9 +1,4 @@
-import psutil, time
-
-try:
-    import win32pdh
-except ImportError:
-    win32pdh = None
+import psutil, time, win32pdh
 
 _previous = psutil.net_io_counters()
 _previous_time = time.monotonic()
@@ -21,8 +16,6 @@ def get_memory_usage():
 
 def get_disk_io():
     disk = psutil.disk_io_counters()
-    if disk is None:  # no disk counters on this PC
-        return 0, 0
     return disk.read_bytes, disk.write_bytes
 
 def get_uptime():
@@ -35,54 +28,28 @@ def get_uptime():
 
     return f"{days}:{hours}:{minutes}:{seconds}"
 
+query = win32pdh.OpenQuery()
 
-def _base_frequency_mhz():
-    # On Windows psutil reports the CPU's base (nominal) clock as max.
-    try:
-        freq = psutil.cpu_freq()
-        if freq:
-            return freq.max or freq.current or None
-    except Exception:
-        pass
-    return None
+counter = win32pdh.AddEnglishCounter(
+    query,
+    r"\Processor Information(_Total)\% Processor Performance"
+)
 
-
-_base_mhz = _base_frequency_mhz()
-
-# "% Processor Performance" is how far above/below base clock the CPU runs
-# (what Task Manager shows). Not every PC has the counter, so fall back to
-# psutil if it can't be opened.
-query = counter = None
-if win32pdh is not None and _base_mhz:
-    try:
-        query = win32pdh.OpenQuery()
-        counter = win32pdh.AddEnglishCounter(
-            query,
-            r"\Processor Information(_Total)\% Processor Performance"
-        )
-        win32pdh.CollectQueryData(query)
-    except Exception as e:
-        print("CPU frequency counter unavailable:", e)
-        query = counter = None
+win32pdh.CollectQueryData(query)
 
 
 def get_cpu_freq():
-    """Current CPU frequency in GHz."""
-    if counter is not None:
-        try:
-            win32pdh.CollectQueryData(query)
-            _, value = win32pdh.GetFormattedCounterValue(
-                counter,
-                win32pdh.PDH_FMT_DOUBLE
-            )
-            return round(_base_mhz * value / 100 / 1000, 2)
-        except Exception:
-            pass
+    win32pdh.CollectQueryData(query)
 
-    try:
-        return round(psutil.cpu_freq().current / 1000, 2)
-    except Exception:
-        return 0.0
+    _, value = win32pdh.GetFormattedCounterValue(
+        counter,
+        win32pdh.PDH_FMT_DOUBLE
+    )
+
+    base_frequency = psutil.cpu_freq().max
+    frequency = base_frequency * value / 100
+
+    return round(frequency / 1000, 2)
 
 def get_network_usage():
 

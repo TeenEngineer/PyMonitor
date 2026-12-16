@@ -17,104 +17,141 @@ def main(page: ft.Page):
     get_cpu_usage(True)
     last_read, last_write = get_disk_io()
 
-    def gpu_temperature_text(gpu):
-        if gpu.get("temperature") is None:
-            return "Temperature: N/A"
-        return f"Temperature: {gpu['temperature']} °C"
-
-    def update_dashboard(cpu_total, cpu_cores, cpu_f, memory, network):
-        nonlocal last_read, last_write
-        # DISK ACTIVITY
-        current_read, current_write = get_disk_io()
-        read_speed = (current_read - last_read) / (1024 * 1024)
-        write_speed = (current_write - last_write) / (1024 * 1024)
-        last_read, last_write = current_read, current_write
-        disk_activity.value = f"R: {read_speed:.1f} MB/s | W: {write_speed:.1f} MB/s"
-
-        # RAM
-        total = int(memory["total"] / 1024 / 1024)
-        used = int(memory["used"] / 1024 / 1024)
-        ram_usage.value = f"{memory['percent']}% | {used}/{total} MB"
-
-        # NETWORK I/O
-        network_activity.value = (f"Upload: {network['upload']:.2f} Mbps | "
-                                  f"Download: {network['download']:.2f} Mbps")
-
-        # UPTIME
-        uptime.value = get_uptime()
-
-        # CPU
-        cpu_freq.value = f"{cpu_f} GHz"
-        if show_per_core:
-            cpu_usage.content.value = ", ".join(
-                f"{index + 1}. {percentage}%" for index, percentage in enumerate(cpu_cores)
-            )
-        else:
-            cpu_usage.content.value = f"{cpu_total}%"
-
-    def update_gpu(gpu):
-        if gpu is None:
-            gpu_usage.value = "GPU not detected"
-            gpu_name.value = "GPU not detected"
-            gpu_usage_text.value = "GPU Usage: N/A"
-            gpu_temperature.value = "Temperature: N/A"
-            gpu_memory.value = "VRAM: N/A"
-            return
-
-        vram = (f"VRAM Used: {gpu['memory_used']:.0f} MB / "
-                f"{gpu['memory_total']:.0f} MB")
-        gpu_usage.value = (f"GPU: {gpu['name']}\n"
-                           f"GPU Usage: {gpu['usage']}%\n"
-                           f"{gpu_temperature_text(gpu)}\n"
-                           f"{vram}")
-        gpu_name.value = f"GPU: {gpu['name']}"
-        gpu_usage_text.value = f"GPU Usage: {gpu['usage']}%"
-        gpu_temperature.value = gpu_temperature_text(gpu)
-        gpu_memory.value = vram
-
-    def push(values, series, value):
-        values.append(value)
-        del values[:-HISTORY]
-        series.points = [
-            fch.LineChartDataPoint(i, v)
-            for i, v in enumerate(values)
-        ]
-
-    def update_charts(cpu_total, cpu_f, memory, gpu):
-        push(cpu_values, cpu_series, cpu_total)
-        push(cpu_f_values, cpu_f_series, cpu_f)
-        push(ram_values, ram_series, memory["percent"])
-        push(gpu_values, gpu_series, gpu["usage"] if gpu is not None else 0)
-
     async def monitor():
         global latest_total, latest_cores
         while True:
-            # Sample everything once per tick, and show the same sample on
-            # the dashboard and the charts. (Sampling CPU usage twice in a
-            # row makes the second reading ~0%.)
+            # ====================== CPU MONITORING ======================
+            global latest_total, latest_cores
+            nonlocal last_read, last_write
+            # DISK ACTIVITY
+            current_read, current_write = get_disk_io()
+            read_speed = (current_read - last_read) / (1024 * 1024)
+            write_speed = (current_write - last_write) / (1024 * 1024)
+            last_read, last_write = current_read, current_write
+
+            disk_activity.value = f"R: {read_speed:.1f} MB/s | W: {write_speed:.1f} MB/s"
+
+            # RAM
+            percent = get_memory_usage()["percent"]
+            total = int(get_memory_usage()["total"]/1024/1024)
+            used = int(get_memory_usage()["used"]/1024/1024)
+            ram_usage.value = f"{percent}% | {used}/{total} MB"
+
+            # NETWORK I/O
+            network = await asyncio.to_thread(get_network_usage)
+            upload = network['upload']
+            download = network['download']
+            network_activity.value = f"Upload: {upload:.2f} Mbps | Download: {download:.2f} Mbps"
+
+            # UPTIME
+            uptime.value = get_uptime()
+
+            latest_total = get_cpu_usage(False)
+            latest_cores = get_cpu_usage(True)
+
+
+            # CPU
+            cpu_freq.value = str(get_cpu_freq()) + " GHz"
+
+            if show_per_core:
+                full_usage = ""
+                last_index = len(latest_cores) -1
+                for index, percentage in enumerate(latest_cores):
+                    if index != last_index:
+                        full_usage += str(index+1)+". "+str(percentage) + "%, "
+                    else:
+                        full_usage += str(index+1)+". "+str(percentage) + "%"
+
+                cpu_usage.content.value = full_usage
+            else:
+                cpu_usage.content.value = str(latest_total) + "%"
+
+            #========================= CPU/GPU MONITORING ===========================
             try:
-                latest_total = get_cpu_usage(False)
-                latest_cores = get_cpu_usage(True)
-                cpu_f = get_cpu_freq()
-                memory = get_memory_usage()
-                network = await asyncio.to_thread(get_network_usage)
-                gpu = await asyncio.to_thread(get_gpu_info)
+                # Read hardware in background thread
+                cpu, cpu_f, ram, gpu = await asyncio.to_thread(
+                    read_metrics
+                )
+
+                # GPU INFO
+                if gpu is not None:
+                    gpu_usage.value = (f"GPU: {gpu['name']}\n"
+                                       f"GPU Usage: {gpu['usage']}%\n"
+                                       f"Temperature: {gpu['temperature']} °C\n"
+                                       f"VRAM Used: {gpu['memory_used']:.0f} MB / "
+                                       f"{gpu['memory_total']:.0f} MB")
+                else:
+                    gpu_usage.value = "GPU not detected"
+
+                # CPU history
+                cpu_values.append(cpu)
+                del cpu_values[:-HISTORY]
+
+                cpu_f_values.append(cpu_f)
+                del cpu_f_values[:-HISTORY]
+
+                # RAM history
+                ram_values.append(ram)
+                del ram_values[:-HISTORY]
+
+                # GPU history
+                if gpu is not None:
+
+                    gpu_values.append(gpu["usage"])
+                    del gpu_values[:-HISTORY]
+
+                    gpu_name.value = f"GPU: {gpu['name']}"
+
+                    gpu_usage_text.value = (
+                        f"GPU Usage: {gpu['usage']}%"
+                    )
+
+                    gpu_temperature.value = (
+                        f"Temperature: {gpu['temperature']} °C"
+                    )
+
+                    # NVIDIA values are in MB.
+                    # AMD values need unit verification.
+                    gpu_memory.value = (
+                        f"VRAM Used: {gpu['memory_used']:.0f} MB / "
+                        f"{gpu['memory_total']:.0f} MB"
+                    )
+
+                else:
+
+                    gpu_name.value = "GPU not detected"
+                    gpu_usage_text.value = "GPU Usage: N/A"
+                    gpu_temperature.value = "Temperature: N/A"
+                    gpu_memory.value = "VRAM: N/A"
+
+                # Update CPU chart
+                cpu_series.points = [
+                    fch.LineChartDataPoint(i, value)
+                    for i, value in enumerate(cpu_values)
+                ]
+                # Update CPU Frequency chart
+                cpu_f_series.points = [
+                    fch.LineChartDataPoint(i, value)
+                    for i, value in enumerate(cpu_f_values)
+                ]
+
+                # Update RAM chart
+                ram_series.points = [
+                    fch.LineChartDataPoint(i, value)
+                    for i, value in enumerate(ram_values)
+                ]
+
+                # Update GPU chart
+                gpu_series.points = [
+                    fch.LineChartDataPoint(i, value)
+                    for i, value in enumerate(gpu_values)
+                ]
+
+                # Refresh interface
+                page.update()
+
             except Exception as e:
                 print("Monitoring error:", e)
-                await asyncio.sleep(1)
-                continue
-
-            # Each part is updated on its own, so a problem in one
-            # never stops the others from refreshing.
-            for update in (
-                lambda: update_dashboard(latest_total, latest_cores, cpu_f, memory, network),
-                lambda: update_gpu(gpu),
-                lambda: update_charts(latest_total, cpu_f, memory, gpu),
-            ):
-                try:
-                    update()
-                except Exception as e:
-                    print("Monitoring error:", e)
 
             page.update()
             await asyncio.sleep(1)
@@ -347,6 +384,18 @@ def main(page: ft.Page):
             scroll=ft.ScrollMode.AUTO,
             expand=True,
         )
+
+    def read_metrics():
+
+        cpu = psutil.cpu_percent(interval=None)
+
+        cpu_f = get_cpu_freq()
+
+        ram = psutil.virtual_memory().percent
+
+        gpu = get_gpu_info()
+
+        return cpu, cpu_f, ram, gpu
 
     content.content = dashboard()
 
